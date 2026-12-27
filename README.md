@@ -1,7 +1,14 @@
 # slap
 
-Proof-driven Odin starter for macOS with Xcode command line tools and mise.
-Run from the project root. Review the configuration before trusting it.
+Type-driven command-line argument parser for Odin, built as a small layer over
+`core:flags`. A struct is a command, a union of structs is a set of
+subcommands, and you dispatch with an exhaustive `switch`. See
+[Using slap](#using-slap).
+
+## Development
+
+The repository uses macOS with Xcode command line tools and mise. Run from the
+project root. Review the configuration before trusting it.
 
 ```text
 mise trust
