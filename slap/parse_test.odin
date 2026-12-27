@@ -75,6 +75,14 @@ no_nil_union_selects_variant :: proc(t: ^testing.T) {
 }
 
 @(test)
+last_repeated_flag_wins :: proc(t: ^testing.T) {
+	value, err := parse(Add, {"Read", "--priority=High", "--priority", "Low"})
+	defer destroy(&value)
+	testing.expect(t, err == nil)
+	testing.expect_value(t, value.priority, Priority.Low)
+}
+
+@(test)
 argument_overrides_default :: proc(t: ^testing.T) {
 	value, err := parse(Add, {"Read", "--priority=High", "--tag", "a", "--tag=b"})
 	defer destroy(&value)

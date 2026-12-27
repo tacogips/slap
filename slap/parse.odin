@@ -8,6 +8,7 @@ import "core:fmt"
 import "core:os"
 import "core:reflect"
 import "core:strings"
+import "kernel"
 
 parse_variant :: proc($T: typeid, $I: int, args: []string, allocator: runtime.Allocator, loc: runtime.Source_Code_Location) -> (value: T, err: Error) {
 	when I < intrinsics.type_union_variant_count(T) {
@@ -169,7 +170,7 @@ special_arg :: proc(type: typeid, args: []string, wanted := "") -> (Special_Arg,
 			}
 			continue
 		}
-		count := min(values_taken(field), len(args) - i - 1)
+		count := int(kernel.values_present(i64(i), i64(values_taken(field)), i64(len(args))))
 		for value_arg in args[i + 1 : i + 1 + count] {
 			if value_arg == "" {
 				return .None, -1

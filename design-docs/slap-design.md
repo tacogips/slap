@@ -108,7 +108,7 @@ hint: run `todo add --help`
 ## 不変条件
 
 - **I1** `parse`が成功したとき、返るunionはnilではなく、最初の引数と同じ名前のvariantを持つ。
-- **I2** 引数で指定した値は、必ず`default`より優先される。
+- **I2** 引数で指定した値は、必ず`default`より優先される。同じフラグを2回渡すと、後の値になる(動的配列は追加)。
 - **I3** `parse`が失敗したとき、値は空で、確保したメモリは残らない。
 - **I4** `check`が空文字を返す型では、`parse`は型定義が原因のpanicを起こさない。
 - **I5** ヘルプの要求は、`required`の不足より優先される。
@@ -132,7 +132,8 @@ hint: run `todo add --help`
 
 ## 構成
 
-- `slap/`: パッケージ本体。`core:`と`base:`だけに依存する。
+- `slap/`: パッケージ本体。`core:`、`base:`、`slap/kernel`だけに依存する。
+- `slap/kernel/`: Leanで証明する純粋な判定。何にも依存しない。
 - `slap/*_test.odin`: 先頭に`#+test`を付けたテスト。
 - `examples/todo/`: 上の例を動かせる形にしたもの。
 
@@ -691,16 +692,30 @@ C14は、フィールドの型か、無名の動的配列の要素が、enum以�
 - `every_allocation_failure_releases`は、n回目で失敗するアロケーターを使い、成功するまでnを増やす。
 - ファイルの漏れは、`/dev/null`を開いたときの番号が`parse`の前後で同じかで調べる。番号はプロセスで共有するので、テストは1スレッドで動かす。
 - setterを登録するテストは、終わりにnilへ戻す。これも1スレッドが前提。
-- 状態遷移も独自の計算もないので、QuintとLeanのモデルは作らない。
+
+### モデルと証明
+
+`mise run verify:slap`で確かめる。
+
+| 対象 | ファイル | 確かめること |
+|---|---|---|
+| `parse`の契約 | `specs/slap_parse.qnt` | I1、I2、I3、I5。長さ4までの引数の並びはTLCですべて調べる |
+| モデルと実装の一致 | `tests/slap_model/` | Quintのトレース1,000本(長さ8まで)を`slap.parse`で再生し、値、エラーの種類、残った確保を比べる |
+| 純粋な判定 | `slap/kernel/`、`proofs/SlapKernelProofs.lean` | 引数の走査が範囲内で必ず進むこと、`required`の範囲とフラグ名の規則 |
+
+- `slap/kernel/`のLeanの定義は、`raven-ir`がOdinのコードから抽出する。手で直さない。
+- 対象にしないもの: I4、`core:flags`とRTTIの内部、値の変換、ファイル、確保の失敗。これらは通常のテストとAddressSanitizerで調べる。
+- モデルの型は`examples/todo`の2つのコマンドに限る。引数も15種類に限る。
 
 ### リポジトリの検査
 
 `mise.toml`を次のように変える。
 
-- `verify:packages`に2行を足す。`slap`が`core:`と`base:`だけに依存し、テストのファイルが本体に混ざらないことを調べる。
+- `verify:packages`に3行を足す。`slap`が`core:`、`base:`、`slap/kernel`だけに依存し、テストのファイルが本体に混ざらないことを調べる。
 
   ```sh
-  python "$deps" slap --forbid-tests-under slap --forbid counter --forbid quint-odin --forbid lean-odin --forbid ir --forbid replay --forbid src --forbid examples --forbid vendor/raven
+  python "$deps" slap/kernel --forbid-tests-under slap/kernel --forbid quint-odin --forbid vendor/raven
+  python "$deps" slap --require slap/kernel --forbid-tests-under slap --forbid counter --forbid quint-odin --forbid lean-odin --forbid ir --forbid replay --forbid src --forbid examples --forbid vendor/raven
   python "$deps" examples/todo --require slap --forbid-tests-under slap --forbid-tests-under examples/todo
   ```
 

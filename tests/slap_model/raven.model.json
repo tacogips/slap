@@ -1,0 +1,7 @@
+{
+  "spec": "specs/slap_parse.qnt",
+  "module": "slap_parse",
+  "package": "main",
+  "prefix": "slap_parse",
+  "action": { "var": "last" }
+}

@@ -41,6 +41,18 @@ error yourself. Keep the input strings alive while using the parsed value,
 and call `slap.destroy` with the parse allocator to release owned fields.
 See the [todo example](examples/todo/main.odin) for a complete CLI.
 
+To use slap in your project, copy the `slap/` directory, including
+`slap/kernel`, and import it. It depends only on Odin's `base:` and `core:`
+libraries and is tested with Odin `dev-2026-12`.
+
+`mise run verify:slap` proves the argument scan bounds and range rules in Lean,
+checks the parse contract in Quint and replays 1,000 Quint traces on the real
+parser. The model covers the todo commands and 15 argument values. It does not
+cover `core:flags` internals, value conversion, files or allocation failures;
+the regular tests exercise those.
+
+slap is available under the [MIT License](LICENSE).
+
 ## Build output
 
 `mise run build:cli` and tasks that depend on it prepare two local links.

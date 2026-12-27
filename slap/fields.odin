@@ -8,6 +8,7 @@ import "core:os"
 import "core:reflect"
 import "core:strconv"
 import "core:strings"
+import "kernel"
 
 command_of :: proc(type: typeid) -> (name, usage: string, ok: bool) {
 	field := reflect.struct_field_at(type, 0)
@@ -35,13 +36,9 @@ flag_name :: proc(field: reflect.Struct_Field) -> (string, runtime.Allocator_Err
 		return "", err
 	}
 	for b, i in transmute([]byte)field.name {
-		name[i] = flag_name_byte(b)
+		name[i] = kernel.flag_byte(b)
 	}
 	return string(name), nil
-}
-
-flag_name_byte :: proc(b: byte) -> byte {
-	return '-' if b == '_' else b
 }
 
 flag_name_matches :: proc(field: reflect.Struct_Field, name: string) -> bool {
@@ -52,7 +49,7 @@ flag_name_matches :: proc(field: reflect.Struct_Field, name: string) -> bool {
 		return false
 	}
 	for b, i in transmute([]byte)field.name {
-		if flag_name_byte(b) != name[i] {
+		if kernel.flag_byte(b) != name[i] {
 			return false
 		}
 	}
@@ -90,7 +87,7 @@ parse_range :: proc(text: string) -> (minimum, maximum: int, ok: bool) {
 	} else {
 		minimum = parse_number(text) or_return
 	}
-	ok = minimum < maximum && maximum >= 2 && !(minimum == 0 && maximum == max(int))
+	ok = kernel.range_ok(i64(minimum), i64(maximum))
 	return
 }
 

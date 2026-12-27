@@ -50,7 +50,7 @@ depends = ["build:cli"]
 run = "bin/raven verify"
 
 [tasks.test]
-depends = ["verify:packages", "verify:safety", "build:cli", "test:slap"]
+depends = ["verify:packages", "verify:safety", "build:cli", "test:slap", "verify:slap"]
 run = [
   "bin/raven verify",
   "python tests/build_paths.py",
@@ -77,6 +77,18 @@ ASAN_OPTIONS=detect_stack_use_after_return=1 python -B scripts/odin-build.py tes
 python -B scripts/odin-build.py test examples/todo $flags
 python -B scripts/odin-build.py build examples/todo -o:none
 python -B tests/slap_todo.py
+'''
+
+[tasks."verify:slap"]
+description = "Prove the slap kernel, check the parse contract and replay it on slap"
+depends = ["build:cli"]
+run = '''
+set -eu
+bin/raven-ir check-lean slap/kernel proofs/extracted/SlapKernel.lean
+bin/raven-lean prove proofs/SlapKernelProofs.lean
+bin/raven-quint check-codegen tests/slap_model/raven.model.json
+bin/raven-quint verify specs/slap_parse.qnt --backend tlc --step short_step --invariant safe
+RAVEN_RUNNER=tests/slap_model bin/raven-quint test specs/slap_parse.qnt safe 1000 8 42
 '''
 
 [tasks."test:itf"]
@@ -160,6 +172,7 @@ python "$deps" ir/kernel --forbid vendor/raven/cli --forbid quint-odin
 python "$deps" ir --attribute raven_checked --attribute raven_wrap --require ir/kernel
 python "$deps" replay --require counter --require quint-odin --forbid vendor/raven/cli
 python "$deps" quint-odin --forbid ir --forbid vendor/raven/cli
-python "$deps" slap --forbid-tests-under slap --forbid counter --forbid quint-odin --forbid lean-odin --forbid ir --forbid replay --forbid src --forbid examples --forbid vendor/raven
+python "$deps" slap/kernel --forbid-tests-under slap/kernel --forbid quint-odin --forbid vendor/raven
+python "$deps" slap --require slap/kernel --forbid-tests-under slap --forbid counter --forbid quint-odin --forbid lean-odin --forbid ir --forbid replay --forbid src --forbid examples --forbid vendor/raven
 python "$deps" examples/todo --require slap --forbid-tests-under slap --forbid-tests-under examples/todo
 '''
