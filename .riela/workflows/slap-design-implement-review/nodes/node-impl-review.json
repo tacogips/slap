@@ -1,0 +1,71 @@
+{
+  "id": "impl-review",
+  "description": "Opus 5.6 reviews the implementation without editing it. needs_revision is true only for high or mid findings.",
+  "executionBackend": "claude-code-agent",
+  "model": "claude-opus-5-6",
+  "modelFreeze": true,
+  "agentSandbox": "danger-full-access",
+  "effort": "high",
+  "promptTemplateFile": "prompts/impl-review.md",
+  "variables": {},
+  "output": {
+    "description": "Opus 5.6 reviews the implementation without editing it. needs_revision is true only for high or mid findings.",
+    "jsonSchema": {
+      "type": "object",
+      "properties": {
+        "needs_revision": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "checks_run": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "mid",
+                  "low"
+                ]
+              },
+              "location": {
+                "type": "string"
+              },
+              "problem": {
+                "type": "string"
+              },
+              "fix": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "severity",
+              "location",
+              "problem",
+              "fix"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "needs_revision",
+        "summary",
+        "checks_run",
+        "findings"
+      ],
+      "additionalProperties": false
+    },
+    "maxValidationAttempts": 2
+  }
+}

@@ -21,6 +21,26 @@ The first model check downloads Apalache and TLC through Quint. Use
 `mise run test` also checks failure handling. The native Raven commands under ignored bin/ are on the
 mise PATH. Prefix commands with `mise exec --` outside an activated shell.
 
+## Using slap
+
+Define one Odin struct for a single-command CLI, or a union of structs for
+subcommands. Put an unnamed `slap.Cmd` field with a `cmd` tag first in each union
+variant. Describe arguments with `args` and `usage` tags, and set optional
+defaults with `default`. Call `slap.parse_or_exit(Command, os.args)` in
+`main` and switch on the returned command type. Add a test that expects
+`slap.check(Command)` to return an empty string.
+
+```sh
+mise run odin build examples/todo -o:none
+mise run odin -- run examples/todo -o:none -- add --help
+mise run odin -- run examples/todo -o:none -- add "Pick up milk" --priority High --tag errands
+```
+
+For library use, pass `os.args[1:]` to `slap.parse` and handle the returned
+error yourself. Keep the input strings alive while using the parsed value,
+and call `slap.destroy` with the parse allocator to release owned fields.
+See the [todo example](examples/todo/main.odin) for a complete CLI.
+
 ## Build output
 
 `mise run build:cli` and tasks that depend on it prepare two local links.

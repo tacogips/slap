@@ -1,0 +1,45 @@
+{
+  "id": "design",
+  "description": "Opus 5.6 completes or revises the detailed design in design-docs/slap-design.md.",
+  "executionBackend": "claude-code-agent",
+  "model": "claude-opus-5-6",
+  "modelFreeze": true,
+  "agentSandbox": "danger-full-access",
+  "effort": "high",
+  "promptTemplateFile": "prompts/design.md",
+  "variables": {},
+  "output": {
+    "description": "Opus 5.6 completes or revises the detailed design in design-docs/slap-design.md.",
+    "jsonSchema": {
+      "type": "object",
+      "properties": {
+        "design_path": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "decisions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "addressed_findings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "design_path",
+        "summary",
+        "decisions",
+        "addressed_findings"
+      ],
+      "additionalProperties": false
+    },
+    "maxValidationAttempts": 2
+  }
+}

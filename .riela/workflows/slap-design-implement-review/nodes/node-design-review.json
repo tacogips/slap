@@ -1,0 +1,64 @@
+{
+  "id": "design-review",
+  "description": "Gemini 4 Neon reviews the design. needs_revision is true only for high or mid findings.",
+  "executionBackend": "antigravity-agent",
+  "model": "gemini-4-neon",
+  "modelFreeze": true,
+  "agentSandbox": "read-only",
+  "effort": "high",
+  "promptTemplateFile": "prompts/design-review.md",
+  "variables": {},
+  "output": {
+    "description": "Gemini 4 Neon reviews the design. needs_revision is true only for high or mid findings.",
+    "jsonSchema": {
+      "type": "object",
+      "properties": {
+        "needs_revision": {
+          "type": "boolean"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "mid",
+                  "low"
+                ]
+              },
+              "location": {
+                "type": "string"
+              },
+              "problem": {
+                "type": "string"
+              },
+              "fix": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "severity",
+              "location",
+              "problem",
+              "fix"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "needs_revision",
+        "summary",
+        "findings"
+      ],
+      "additionalProperties": false
+    },
+    "maxValidationAttempts": 2
+  }
+}

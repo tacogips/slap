@@ -50,7 +50,7 @@ depends = ["build:cli"]
 run = "bin/raven verify"
 
 [tasks.test]
-depends = ["verify:packages", "verify:safety", "build:cli"]
+depends = ["verify:packages", "verify:safety", "build:cli", "test:slap"]
 run = [
   "bin/raven verify",
   "python tests/build_paths.py",
@@ -65,6 +65,19 @@ run = [
   "bin/raven-ir extract-lean --fragment=advanced examples/fixed_arrays -o .raven/Grid.lean",
   "bin/raven-lean olean .raven/Grid.lean",
 ]
+
+[tasks."test:slap"]
+description = "Test slap, its ownership under AddressSanitizer, and the todo CLI"
+depends = ["builds:prepare"]
+run = '''
+set -eu
+flags="-vet -o:none -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true"
+python -B scripts/odin-build.py test slap $flags
+ASAN_OPTIONS=detect_stack_use_after_return=1 python -B scripts/odin-build.py test slap $flags -debug -sanitize:address
+python -B scripts/odin-build.py test examples/todo $flags
+python -B scripts/odin-build.py build examples/todo -o:none
+python -B tests/slap_todo.py
+'''
 
 [tasks."test:itf"]
 depends = ["build:cli"]
@@ -132,6 +145,8 @@ safety=.agents/odin-safety
 python -B "$safety/check.py"
 python -B "$safety/test_check.py"
 odin check src -vet-nil-deref -vet-uninitialized -vet-atomic-access
+odin check slap -no-entry-point -vet -vet-nil-deref -vet-uninitialized -vet-atomic-access
+odin check examples/todo -vet -vet-nil-deref -vet-uninitialized -vet-atomic-access
 python -B scripts/odin-build.py test "$safety/examples" -vet -vet-nil-deref -vet-uninitialized -vet-atomic-access -o:none -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true
 '''
 
@@ -145,4 +160,6 @@ python "$deps" ir/kernel --forbid vendor/raven/cli --forbid quint-odin
 python "$deps" ir --attribute raven_checked --attribute raven_wrap --require ir/kernel
 python "$deps" replay --require counter --require quint-odin --forbid vendor/raven/cli
 python "$deps" quint-odin --forbid ir --forbid vendor/raven/cli
+python "$deps" slap --forbid-tests-under slap --forbid counter --forbid quint-odin --forbid lean-odin --forbid ir --forbid replay --forbid src --forbid examples --forbid vendor/raven
+python "$deps" examples/todo --require slap --forbid-tests-under slap --forbid-tests-under examples/todo
 '''

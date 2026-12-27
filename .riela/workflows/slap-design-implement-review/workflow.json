@@ -1,0 +1,80 @@
+{
+  "workflowId": "slap-design-implement-review",
+  "description": "Design slap with Opus 5.6, review the design with Gemini 4 Neon, implement with GPT-6.2 Sol and review the implementation with Opus 5.6. Never commits.",
+  "defaults": {
+    "nodeTimeoutMs": 5400000,
+    "maxLoopIterations": 4,
+    "maxSteps": 20
+  },
+  "entryStepId": "design",
+  "nodes": [
+    {
+      "id": "design",
+      "nodeFile": "nodes/node-design.json"
+    },
+    {
+      "id": "design-review",
+      "nodeFile": "nodes/node-design-review.json"
+    },
+    {
+      "id": "implement",
+      "nodeFile": "nodes/node-implement.json"
+    },
+    {
+      "id": "impl-review",
+      "nodeFile": "nodes/node-impl-review.json"
+    }
+  ],
+  "steps": [
+    {
+      "id": "design",
+      "nodeId": "design",
+      "role": "worker",
+      "description": "Write or revise the detailed design.",
+      "transitions": [
+        {
+          "toStepId": "design-review"
+        }
+      ]
+    },
+    {
+      "id": "design-review",
+      "nodeId": "design-review",
+      "role": "worker",
+      "description": "Accept the design or send it back.",
+      "transitions": [
+        {
+          "toStepId": "design",
+          "label": "needs_revision"
+        },
+        {
+          "toStepId": "implement",
+          "label": "!(needs_revision)"
+        }
+      ]
+    },
+    {
+      "id": "implement",
+      "nodeId": "implement",
+      "role": "worker",
+      "description": "Implement the design or fix findings.",
+      "transitions": [
+        {
+          "toStepId": "impl-review"
+        }
+      ]
+    },
+    {
+      "id": "impl-review",
+      "nodeId": "impl-review",
+      "role": "worker",
+      "description": "Accept the implementation or send it back.",
+      "transitions": [
+        {
+          "toStepId": "implement",
+          "label": "needs_revision"
+        }
+      ]
+    }
+  ]
+}

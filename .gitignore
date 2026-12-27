@@ -27,3 +27,7 @@ __pycache__/
 /lean-odin/audit_axioms.py
 /lean-odin/bindings.py
 /lean-odin/runtime.c
+
+# Riela run records
+/.riela/*
+!/.riela/workflows/
