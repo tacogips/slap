@@ -1,0 +1,148 @@
+[tools]
+python = "3.13.18"
+odin = "dev-2026-12"
+java = "temurin-21.0.13.1+2.0.LTS"
+
+[tools."github:quint-co/quint"]
+version = "0.35.0"
+format = "raw"
+bin = "quint"
+
+[tools."github:quint-co/quint".platforms]
+macos-x64 = { asset_pattern = "quint-macos-amd64" }
+macos-arm64 = { asset_pattern = "quint-macos-arm64" }
+linux-x64 = { asset_pattern = "quint-linux-amd64" }
+linux-arm64 = { asset_pattern = "quint-linux-arm64" }
+windows-x64 = { asset_pattern = "quint-pc-amd64.exe", bin = "quint.exe" }
+[tools."github:leanprover/lean4"]
+version = "4.36.0"
+strip_components = 1
+bin_path = "bin"
+filter_bins = ["lean", "lake"]
+
+[tools."github:leanprover/lean4".platforms]
+macos-x64 = { asset_pattern = "lean-*-darwin.tar.zst" }
+macos-arm64 = { asset_pattern = "lean-*-darwin_aarch64.tar.zst" }
+linux-x64 = { asset_pattern = "lean-*-linux.tar.zst" }
+linux-arm64 = { asset_pattern = "lean-*-linux_aarch64.tar.zst" }
+windows-x64 = { asset_pattern = "lean-*-windows.tar.zst" }
+
+[env]
+_.path = ["./bin"]
+# Select only the Lean executable while Raven is pinned to the initial revision.
+RAVEN_TOOL_LEAN = { value = """{% if env.RAVEN_TOOL_LEAN %}{{ env.RAVEN_TOOL_LEAN }}{% else %}{{ tools["github:leanprover/lean4"].path }}/bin/lean{% if os() == "windows" %}.exe{% endif %}{% endif %}""", tools = true }
+
+[tasks.odin]
+description = "Build, run, or test an Odin package with output outside the checkout"
+raw_args = true
+run = "python scripts/odin-build.py"
+
+[tasks.build]
+depends = ["build:cli"]
+run = "bin/raven-lean build"
+
+[tasks.run]
+depends = ["build:cli"]
+run = "bin/raven-lean run"
+
+[tasks.verify]
+depends = ["build:cli"]
+run = "bin/raven verify"
+
+[tasks.test]
+depends = ["verify:packages", "verify:safety", "build:cli"]
+run = [
+  "bin/raven verify",
+  "python tests/build_paths.py",
+  "python tests/test_harness_timeout.py",
+  "python tests/negative.py",
+  "bin/raven-ir extract-quint examples/gate_controller -o .raven/gate.qnt",
+  "bin/raven-quint check .raven/gate.qnt",
+  "bin/raven-ir extract-lean examples/gate_controller -o .raven/Gate.lean",
+  "bin/raven-lean olean .raven/Gate.lean",
+  "bin/raven-ir extract-quint --fragment=advanced examples/fixed_arrays -o .raven/grid.qnt",
+  "bin/raven-quint check .raven/grid.qnt",
+  "bin/raven-ir extract-lean --fragment=advanced examples/fixed_arrays -o .raven/Grid.lean",
+  "bin/raven-lean olean .raven/Grid.lean",
+]
+
+[tasks."test:itf"]
+depends = ["build:cli"]
+description = "Stage 2: strict ITF decoder, unit tests and real Quint traces"
+run = "python tests/stage2_itf.py"
+
+[tasks."test:quint"]
+depends = ["build:cli"]
+description = "Stage 3: codegen, typed drivers, mutants and shrinking"
+run = "python tests/stage3_quint_connect.py"
+
+[tasks.prove]
+depends = ["build:cli"]
+run = "bin/raven-lean prove"
+
+[tasks.replay]
+depends = ["build:cli"]
+run = "bin/raven-quint test"
+
+[tasks.model]
+depends = ["build:cli"]
+run = "bin/raven-quint verify specs/counter.qnt --backend tlc --invariant safe"
+
+[tasks."verify:lean"]
+depends = ["build:cli"]
+description = "Check the verified core or a standalone Lean proof"
+usage = 'arg "[file]" help="Lean proof file" default="proofs/Verified.lean"'
+run = 'bin/raven-lean prove "$usage_file"'
+
+[tasks."raven:checkout"]
+description = "Initialize the pinned Raven Git submodule"
+run = "python -B scripts/raven-setup.py"
+
+[tasks."builds:prepare"]
+depends = ["raven:checkout"]
+description = "Link Raven and Apalache scratch directories to per-checkout storage"
+run = "python -IB vendor/raven/cli/build_paths.py --project ."
+
+[tasks."builds:migrate"]
+depends = ["raven:checkout"]
+description = "Move existing local scratch directories to per-checkout storage while idle"
+run = "python -IB vendor/raven/cli/build_paths.py --project . --migrate"
+
+[tasks."build:cli"]
+depends = ["builds:prepare"]
+description = "Build Raven from the pinned Git submodule"
+sources = ["vendor/raven/cli/*", "vendor/raven/ir/args/*.odin", "vendor/raven/.git", "scripts/raven-setup.py"]
+outputs = ["bin/raven", "bin/raven-ir", "bin/raven-lean", "bin/raven-quint"]
+run = [
+  "odin build vendor/raven/cli -o:none -out:.raven/raven-boot",
+  ".raven/raven-boot install bin",
+]
+
+[tasks."build:ir"]
+description = "Build the IR worker .raven/raven-ir when ir/ changed (content fingerprint)"
+depends = ["build:cli"]
+run = "bin/raven ir build-worker"
+
+[tasks."verify:safety"]
+description = "Find unsafe thread, defer and memory patterns and test the safe examples"
+depends = ["builds:prepare"]
+run = '''
+set -eu
+safety=.agents/odin-safety
+python -B "$safety/check.py"
+python -B "$safety/test_check.py"
+odin check src -vet-nil-deref -vet-uninitialized -vet-atomic-access
+python -B scripts/odin-build.py test "$safety/examples" -vet -vet-nil-deref -vet-uninitialized -vet-atomic-access -o:none -define:ODIN_TEST_FAIL_ON_BAD_MEMORY=true
+'''
+
+[tasks."verify:packages"]
+depends = ["builds:prepare"]
+run = '''
+set -eu
+deps=.agents/skills/odin-package-design/scripts/deps.py
+python -B .agents/skills/odin-package-design/scripts/darwin_imports.py .
+python "$deps" ir/kernel --forbid vendor/raven/cli --forbid quint-odin
+python "$deps" ir --attribute raven_checked --attribute raven_wrap --require ir/kernel
+python "$deps" replay --require counter --require quint-odin --forbid vendor/raven/cli
+python "$deps" quint-odin --forbid ir --forbid vendor/raven/cli
+'''

@@ -1,0 +1,7 @@
+{
+  "variables": {
+    "GITHUB_REPOSITORY": "tacogips/slap",
+    "HOMEBREW_TAP": "tacogips/tap",
+    "PROJECT_NAME": "slap"
+  }
+}

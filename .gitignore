@@ -1,0 +1,29 @@
+.raven
+_apalache-out
+/.mise/
+mise.local.toml
+/bin/
+/vendor/
+/.claude/settings.local.json
+
+# Local build artifacts
+*.o
+*.obj
+*.dSYM/
+*.pdb
+*.exe
+*.olean
+*.ilean
+
+# Local caches
+.DS_Store
+__pycache__/
+*.pyc
+
+# Compatibility paths linked to the Raven submodule by raven:checkout
+/ir
+/quint-odin
+/lean-odin/Audit.lean
+/lean-odin/audit_axioms.py
+/lean-odin/bindings.py
+/lean-odin/runtime.c
