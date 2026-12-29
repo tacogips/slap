@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 os.chdir(ROOT)
 
-# Skips the exhaustive model checkers (TLC, Apalache) so the rest of a stage can run
+# Skips exhaustive model checking so the rest of a stage can run
 # in environments where they are unavailable. Unset (the default) runs everything.
 SKIP_MODEL_CHECK = os.environ.get("RAVEN_PY_SKIP_MODEL_CHECK") == "1"
 
@@ -105,11 +105,12 @@ class Harness:
 
     # -- running commands --------------------------------------------------
     def _execute(self, argv: list[str], env, stdout, stderr=None) -> int:
-        # Quint launches a JVM. Kill the whole private group before reaping its
-        # leader so a timeout cannot leave Apalache running or its port bound.
+        # Stop only this command's process group on timeout, including children
+        # started by Raven. Keep the group in the caller's session.
         grouped = os.name == "posix"
+        options = {"process_group": 0} if grouped else {}
         with subprocess.Popen(
-            argv, env=base_env(env), stdout=stdout, stderr=stderr, start_new_session=grouped
+            argv, env=base_env(env), stdout=stdout, stderr=stderr, **options
         ) as proc:
             try:
                 return proc.wait(timeout=CMD_TIMEOUT)

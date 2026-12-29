@@ -8,4 +8,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: jdx/mise-action@v3
-      - run: mise run test
+      - run: mise run build:cli
+      - uses: actions/cache@v4
+        id: veil
+        with:
+          path: ~/.cache/raven/veil
+          key: raven-veil-quint-0.35.0-${{ runner.os }}-${{ runner.arch }}
+      - if: steps.veil.outputs.cache-hit != 'true'
+        run: mise exec -- raven veil install
+      - run: mise exec -- raven veil install --check
+      - run: QUINT_HOME="$PWD/.raven/quint" mise run test

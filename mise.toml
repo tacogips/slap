@@ -1,7 +1,6 @@
 [tools]
 python = "3.13.18"
 odin = "dev-2026-12"
-java = "temurin-21.0.13.1+2.0.LTS"
 
 [tools."github:quint-co/quint"]
 version = "0.35.0"
@@ -29,8 +28,6 @@ windows-x64 = { asset_pattern = "lean-*-windows.tar.zst" }
 
 [env]
 _.path = ["./bin"]
-# Select only the Lean executable while Raven is pinned to the initial revision.
-RAVEN_TOOL_LEAN = { value = """{% if env.RAVEN_TOOL_LEAN %}{{ env.RAVEN_TOOL_LEAN }}{% else %}{{ tools["github:leanprover/lean4"].path }}/bin/lean{% if os() == "windows" %}.exe{% endif %}{% endif %}""", tools = true }
 
 [tasks.odin]
 description = "Build, run, or test an Odin package with output outside the checkout"
@@ -53,7 +50,7 @@ run = "bin/raven verify"
 depends = ["verify:packages", "verify:safety", "build:cli", "test:slap", "verify:slap"]
 run = [
   "bin/raven verify",
-  "python tests/build_paths.py",
+  "mise run test:builds",
   "python tests/test_harness_timeout.py",
   "python tests/negative.py",
   "bin/raven-ir extract-quint examples/gate_controller -o .raven/gate.qnt",
@@ -87,7 +84,10 @@ set -eu
 bin/raven-ir check-lean slap/kernel proofs/extracted/SlapKernel.lean
 bin/raven-lean prove proofs/SlapKernelProofs.lean
 bin/raven-quint check-codegen tests/slap_model/raven.model.json
-bin/raven-quint verify specs/slap_parse.qnt --backend tlc --step short_step --invariant safe
+bin/raven quint verify specs/slap_parse.qnt --step short_step --invariant safe
+for witness in never_default never_override never_done never_help_after_title never_dashed_tag; do
+  bin/raven quint refute specs/slap_parse.qnt "$witness" --step short_step
+done
 RAVEN_RUNNER=tests/slap_model bin/raven-quint test specs/slap_parse.qnt safe 1000 8 42
 '''
 
@@ -101,6 +101,14 @@ depends = ["build:cli"]
 description = "Stage 3: codegen, typed drivers, mutants and shrinking"
 run = "python tests/stage3_quint_connect.py"
 
+[tasks."test:builds"]
+depends = ["build:cli"]
+description = "Check build placement and migration through the CLI and native fault injection"
+run = [
+  "python -B tests/build_paths.py",
+  "bin/raven builds run -- sh -eu -c 'TMPDIR=\"$RAVEN_RUN_DIR\" odin test vendor/raven/cli -o:none -out:\"$RAVEN_RUN_DIR/cli-unit\" -define:ODIN_TEST_THREADS=1 -define:ODIN_TEST_TRACK_MEMORY=false'",
+]
+
 [tasks.prove]
 depends = ["build:cli"]
 run = "bin/raven-lean prove"
@@ -111,7 +119,7 @@ run = "bin/raven-quint test"
 
 [tasks.model]
 depends = ["build:cli"]
-run = "bin/raven-quint verify specs/counter.qnt --backend tlc --invariant safe"
+run = "bin/raven quint verify specs/counter.qnt --invariant safe"
 
 [tasks."verify:lean"]
 depends = ["build:cli"]
@@ -123,25 +131,37 @@ run = 'bin/raven-lean prove "$usage_file"'
 description = "Initialize the pinned Raven Git submodule"
 run = "python -B scripts/raven-setup.py"
 
-[tasks."builds:prepare"]
+[tasks."build:raven"]
 depends = ["raven:checkout"]
-description = "Link Raven and Apalache scratch directories to per-checkout storage"
-run = "python -IB vendor/raven/cli/build_paths.py --project ."
+description = "Build Raven from the pinned Git submodule and install its local aliases"
+sources = [
+  "vendor/raven/.git", "vendor/raven/cli/*", "vendor/raven/formal/*.odin",
+  "vendor/raven/support/*.odin", "vendor/raven/ir/**/*.odin", "vendor/raven/quint-odin/*",
+  "vendor/raven/lean-odin/Audit.lean", "vendor/raven/lean-odin/runtime.c",
+  "vendor/raven/tests/parity_native/spec/*.odin", "scripts/raven-setup.py",
+]
+outputs = ["bin/raven", "bin/raven-ir", "bin/raven-lean", "bin/raven-quint"]
+run = '''
+set -eu
+mkdir -p bin
+bootstrap=$(mktemp -d bin/.raven-boot.XXXXXXXX)
+trap 'rm -rf "$bootstrap"' EXIT
+odin run vendor/raven/cli -o:none -out:"$bootstrap/raven-boot" -- install bin
+'''
+
+[tasks."builds:prepare"]
+depends = ["build:raven"]
+description = "Prepare Raven's per-checkout output links"
+run = "bin/raven builds prepare"
 
 [tasks."builds:migrate"]
-depends = ["raven:checkout"]
+depends = ["build:raven"]
 description = "Move existing local scratch directories to per-checkout storage while idle"
-run = "python -IB vendor/raven/cli/build_paths.py --project . --migrate"
+run = "bin/raven builds migrate"
 
 [tasks."build:cli"]
 depends = ["builds:prepare"]
-description = "Build Raven from the pinned Git submodule"
-sources = ["vendor/raven/cli/*", "vendor/raven/ir/args/*.odin", "vendor/raven/.git", "scripts/raven-setup.py"]
-outputs = ["bin/raven", "bin/raven-ir", "bin/raven-lean", "bin/raven-quint"]
-run = [
-  "odin build vendor/raven/cli -o:none -out:.raven/raven-boot",
-  ".raven/raven-boot install bin",
-]
+description = "Build the Raven CLI and prepare the checkout's output directory"
 
 [tasks."build:ir"]
 description = "Build the IR worker .raven/raven-ir when ir/ changed (content fingerprint)"

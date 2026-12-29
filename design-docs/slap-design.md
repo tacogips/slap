@@ -699,7 +699,7 @@ C14は、フィールドの型か、無名の動的配列の要素が、enum以�
 
 | 対象 | ファイル | 確かめること |
 |---|---|---|
-| `parse`の契約 | `specs/slap_parse.qnt` | I1、I2、I3、I5。長さ4までの引数の並びはTLCですべて調べる |
+| `parse`の契約 | `specs/slap_parse.qnt` | I1、I2、I3、I5。長さ4までの引数の並びはVeilですべて調べる |
 | モデルと実装の一致 | `tests/slap_model/` | Quintのトレース1,000本(長さ8まで)を`slap.parse`で再生し、値、エラーの種類、残った確保を比べる |
 | 純粋な判定 | `slap/kernel/`、`proofs/SlapKernelProofs.lean` | 引数の走査が範囲内で必ず進むこと、`required`の範囲とフラグ名の規則 |
 

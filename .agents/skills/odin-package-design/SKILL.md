@@ -61,10 +61,11 @@ hidden directories. Use the compiler closure check below for indirect imports.
    directories for optional required or forbidden subtrees.
 
    ```sh
+   mise run build:cli
    mise exec -- python .agents/skills/odin-package-design/scripts/deps.py counter
    ```
 
-   The helper validates configured placement and runs paired preparation on every
+   The helper uses the native Raven CLI to validate placement and prepare output on every
    invocation. If either output conflicts, it exits before compiling. Address
    the conflicting entry independently before retrying. Follow
    the pre-HOME preparation sequence in AGENTS.md for isolated runs. Run

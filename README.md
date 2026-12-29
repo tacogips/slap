@@ -15,6 +15,7 @@ mise trust
 mise install
 mise run raven:checkout
 mise run build:cli
+mise exec -- raven veil install --check
 mise run test
 ```
 
@@ -23,10 +24,11 @@ the pinned `tacogips/raven` submodule at `vendor/raven`. Commit `.gitmodules`
 and the `vendor/raven` gitlink with your project. Subsequent clones can use
 `git submodule update --init`. The build task also initializes the submodule.
 
-The first model check downloads Apalache and TLC through Quint. Use
-`mise run verify` for model checking, replay and native proof integration.
-`mise run test` also checks failure handling. The native Raven commands under ignored bin/ are on the
-mise PATH. Prefix commands with `mise exec --` outside an activated shell.
+Model checks use the shared Veil installation for Quint 0.35.0. Use
+`mise run verify` for model checking, Rust simulation, replay and native proof
+integration. `mise run test` also checks failure handling. The native Raven
+commands under ignored `bin/` are on the mise PATH. Prefix commands with
+`mise exec --` outside an activated shell.
 
 ## Using slap
 
@@ -53,8 +55,9 @@ To use slap in your project, copy the `slap/` directory, including
 libraries and is tested with Odin `dev-2026-12`.
 
 `mise run verify:slap` proves the argument scan bounds and range rules in Lean,
-checks the parse contract in Quint and replays 1,000 Quint traces on the real
-parser. The model covers the todo commands and 15 argument values. It does not
+checks every argument list up to length four with Veil, checks five
+reachability witnesses, and replays 1,000 Quint traces on the real parser.
+The model covers the todo commands and 15 argument values. It does not
 cover `core:flags` internals, value conversion, files or allocation failures;
 the regular tests exercise those.
 
@@ -88,8 +91,8 @@ A dangling link or file fails the lookup. Before changing HOME, follow the guard
 [AGENTS.md](AGENTS.md#temporary-files).
 Use `raven builds path` to inspect the configured migration destination,
 `raven builds prepare` to create links and `raven builds migrate` to move
-existing outputs while idle. The native CLI embeds the same setup script
-used by mise and invokes it with isolated Python 3.11+ on first use.
+existing outputs while idle. Mise invokes these commands through the native
+CLI.
 
 With an explicit build directory, a local output directory or a mismatched
 link stops preparation before any verification command writes to it. Use
@@ -193,7 +196,7 @@ outcome and prove the bound separately if the application requires it.
 
 ```text
 raven-quint check specs/counter.qnt
-raven-quint verify specs/counter.qnt --backend tlc --invariant safe
+raven quint verify specs/counter.qnt --invariant safe
 raven-quint simulate specs/counter.qnt safe 10 30 42
 raven-quint test specs/counter.qnt safe 10 30 42
 ```
@@ -209,8 +212,8 @@ names a string field of each ITF state. The first operation must be init.
 Callbacks consume inputs from the current row. The comparator checks the
 independently computed state on every row. Use q.integer for signed 64-bit
 integers including ITF #bigint. Other values are raw Odin JSON unions.
-Set RAVEN_RUNNER to select another runner package. TLC checks the model.
-Replay checks only the sampled executions of the implementation.
+Set `RAVEN_RUNNER` to select another runner package. Veil checks every
+reachable state. Replay checks the sampled executions of the implementation.
 
 ## Lean to Odin
 

@@ -5,10 +5,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 RAVEN = Path("vendor/raven")
-INITIAL_REVISION = "d7b1aadbba81e0f655adcf2fbb4299c6d8a487aa"
-LINKS = (Path("ir"), Path("quint-odin"), *(
-    Path("lean-odin") / name for name in ("Audit.lean", "audit_axioms.py", "bindings.py", "runtime.c")
-))
+INITIAL_REVISION = "4f9665878c53b43c218ea7fe034931555da28c28"
+LINKS = (Path("ir"), Path("quint-odin"))
 
 
 def git(*args, capture=False):
@@ -22,7 +20,7 @@ def git(*args, capture=False):
 def setup():
     for link in LINKS:
         path = ROOT / link
-        target = RAVEN / link if link.parent == Path(".") else Path("..") / RAVEN / link
+        target = RAVEN / link
         if path.is_symlink():
             if path.readlink() != target:
                 raise ValueError(f"{link} points outside the Raven submodule layout")
@@ -44,7 +42,7 @@ def setup():
         path = ROOT / link
         if path.is_symlink():
             continue
-        target = RAVEN / link if link.parent == Path(".") else Path("..") / RAVEN / link
+        target = RAVEN / link
         source = path.parent / target
         if not source.exists():
             raise ValueError(f"missing Raven submodule source {source}")

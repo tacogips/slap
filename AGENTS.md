@@ -48,19 +48,21 @@ and configuration need ordinary tests only.
 
 ## Temporary files
 
-Run this sequence before changing HOME or writing output:
+From the checkout root, run `mise run build:raven` to bootstrap the native
+CLI if needed. Run this sequence before changing HOME or writing verification
+output:
 
 ```sh
-expected=$(python -IB vendor/raven/cli/build_paths.py --project . --print-path) || exit $?
+expected=$(bin/raven builds path) || exit $?
 if [ -L "$expected" ]; then echo "Invalid configured Raven destination" >&2; exit 1; fi
 if [ -e .raven ] || [ -L .raven ]; then
-  active=$(python -IB vendor/raven/cli/build_paths.py --project . --print-home) || exit $?
+  active=$(bin/raven home) || exit $?
   if [ ! -L .raven ] || [ ! -d .raven ] || [ "$active" != "$expected" ]; then
     echo "Invalid Raven placement" >&2; exit 1
   fi
 fi
-python -IB vendor/raven/cli/build_paths.py --project . || exit $?
-output=$(python -IB vendor/raven/cli/build_paths.py --project . --print-home) || exit $?
+bin/raven builds prepare || exit $?
+output=$(bin/raven home) || exit $?
 if [ -L "$expected" ] || [ ! -L .raven ] || [ ! -d .raven ] || [ "$output" != "$expected" ]; then
   echo "Invalid Raven placement" >&2; exit 1
 fi
@@ -86,9 +88,7 @@ HOME="$private_home" some-command "$logical" || exit $?
 It names the same directory as the default output, so no separate output tree
 exists. Do not start extra runners, terminals or watchers for it.
 
-After bootstrap, use `raven builds prepare` and `raven home` from the
-checkout root. Check `raven builds path` for the configured destination.
-Apply the same checks before and after preparation with these commands. Stop on placement errors. Never replace an existing directory or link
+Stop on placement errors. Never replace an existing directory or link
 during normal setup. Use the captured paths after switching HOME.
 Create Git worktrees outside `.raven`; its contents expire. When a worktree is
 finished, run `builds-gc --checkout <worktree> --apply` if that command is
